@@ -376,6 +376,20 @@ h1 small{font-family:var(--f-ui); font-weight:500; font-size:12px; color:var(--m
 @keyframes mfloat{0%,100%{transform:translate(-50%,-50%) rotate(var(--r))} 50%{transform:translate(-50%,calc(-50% - 6px)) rotate(calc(var(--r) + 4deg))}}
 @media (prefers-reduced-motion:reduce){ .mtile{animation:none} }
 @media (max-width:560px){ .mtile{opacity:.75} }
+
+/* ---------- waits, stats ---------- */
+.waits{--tw:22px; display:flex; align-items:center; flex-wrap:wrap; gap:4px 6px; padding:5px 10px; border-radius:12px; background:rgba(0,0,0,.35); border:1px solid rgba(228,185,78,.55)}
+.waits .wl{font-size:12px; font-weight:900; color:var(--gold); margin-right:2px}
+.waits .wt1{display:flex; flex-direction:column; align-items:center; gap:2px; line-height:0}
+.waits .wt1 em{font-style:normal; font-size:10px; line-height:12px; color:var(--ink); font-variant-numeric:tabular-nums}
+.waits .wt1.zero{opacity:.4}
+.waits .wmore{font-size:11px; color:var(--muted)}
+.waits .wsum{font-size:11px; color:var(--muted); margin-left:2px} .waits .wsum b{font-family:var(--f-led); color:#ffb44a; font-size:15px; margin:0 2px}
+.waits .wfur{font-size:11px; font-weight:900; color:#fff; background:var(--alert); border-radius:99px; padding:2px 8px}
+.waits.fur{border-color:var(--alert)}
+.ptab.stt{font-size:13px} .ptab.stt td{text-align:right} .ptab.stt td small{display:block; font-size:10px; color:var(--muted)}
+.ptab.stt{width:100%} .ptab.stt th{text-align:left; font-weight:700}
+.stabs{margin:4px 0 12px; display:flex} .stabs .segb{flex:1; white-space:nowrap; padding-left:6px; padding-right:6px} .ptab.stt thead th:first-child{text-align:left}
 /* ---------- modal ---------- */
 .modal{position:fixed; inset:0; background:rgba(5,20,15,.72); display:grid; place-items:center; z-index:20; padding:16px}
 .card{background:var(--felt-deep); border:1px solid rgba(228,185,78,.45); border-radius:22px; padding:24px; box-shadow:0 20px 50px rgba(0,0,0,.45); width:min(600px, 100%); max-height:92vh; overflow:auto; display:flex; flex-direction:column; gap:14px}
@@ -623,7 +637,7 @@ h1 small{font-family:var(--f-ui); font-weight:500; font-size:12px; color:var(--m
     <div class="mbtns">
       <button class="act gold big cont" id="contBtn" type="button" hidden>続きから<small id="contInfo"></small></button>
       <button class="act gold big" id="startBtn" type="button">対局開始</button>
-      <div class="mlinks"><button class="ghost" id="menuRulesBtn" type="button">ルールを見る</button><button class="ghost" id="menuSetBtn" type="button">設定</button></div>
+      <div class="mlinks"><button class="ghost" id="menuRulesBtn" type="button">ルールを見る</button><button class="ghost" id="menuStatBtn" type="button">成績</button><button class="ghost" id="menuSetBtn" type="button">設定</button></div>
     </div>
   </div>
 </div>
@@ -798,8 +812,52 @@ function decompose(c){
 }
 
 /* ===== game state ===== */
+/* ===== 成績 (kept in this browser, per rule set) ===== */
+const STAT0=()=>({games:0,ranks:[0,0,0],totalP:0,chips:0,hands:0,wins:0,tsumo:0,dealins:0,riichi:0,winPts:0,best:0,bestName:'',yakuman:0,tulipBest:0});
+let STATS={normal:STAT0(),tulip:STAT0()};
+try{const d=JSON.parse(localStorage.getItem('sanma-stats')||'null'); if(d)for(const k of['normal','tulip'])STATS[k]=Object.assign(STAT0(),d[k]||{});}catch(e){}
+const saveStats=()=>{try{localStorage.setItem('sanma-stats',JSON.stringify(STATS));}catch(e){}};
+function statHand(r){
+  if(!G||!H)return; const st=STATS[G.mode==='tulip'?'tulip':'normal'];
+  st.hands++; if(H.players[0].riichi)st.riichi++;
+  if(r.kind==='win'){
+    const me=r.wins.find(x=>x.w===0);
+    if(me){st.wins++; if(r.tsumo)st.tsumo++; st.winPts+=me.pts; if(me.ev.yakuman)st.yakuman++;
+      if(me.pts>st.best){st.best=me.pts; st.bestName=limitName(me.ev)||`${me.ev.han}翻`;}
+      if(me.tl&&me.tl.hits>st.tulipBest)st.tulipBest=me.tl.hits;}
+    if(!r.tsumo&&r.from===0)st.dealins++;
+  }
+  saveStats();
+}
+function statGame(res){
+  const st=STATS[G.mode==='tulip'?'tulip':'normal'], me=res.find(x=>x.q===0);
+  st.games++; st.ranks[me.rank]++; st.totalP+=me.total; st.chips+=me.chips; saveStats();
+}
+let statTab='normal';
+function openStats(tab){
+  if(tab)statTab=tab; else if(G&&G.mode)statTab=G.mode==='tulip'?'tulip':'normal';
+  const x=STATS[statTab], tl=statTab==='tulip';
+  const pct=(a,b)=>b?`${(a/b*100).toFixed(1)}%`:'—';
+  const avg=x.games?(x.ranks.reduce((s,v,i)=>s+v*(i+1),0)/x.games).toFixed(2):'—';
+  const groups=[
+    ['対局',[['対局数',`${x.games}`],['平均順位',avg],['1位率',pct(x.ranks[0],x.games)],['2位率',pct(x.ranks[1],x.games)],['3位率',pct(x.ranks[2],x.games)],
+      ['通算収支',x.games?`<span class="${x.totalP>=0?'plus':'minus'}">${sgn(x.totalP)}p</span>`:'—'],['獲得チップ',x.games?`${x.chips>0?'+':''}${x.chips}枚`:'—']]],
+    ['局',[['局数',`${x.hands}`],['和了率',pct(x.wins,x.hands)],['放銃率',pct(x.dealins,x.hands)],['リーチ率',pct(x.riichi,x.hands)],['ツモ率',pct(x.tsumo,x.wins)]]],
+    ['打点',[['平均打点',x.wins?Math.round(x.winPts/x.wins).toLocaleString():'—'],['最高打点',x.best?`${x.best.toLocaleString()}<small>${x.bestName}</small>`:'—'],['役満回数',`${x.yakuman}`],
+      ...(tl?[['チューリップ最高',x.tulipBest?`${x.tulipBest}ヒット`:'—']]:[])]]];
+  const box=document.getElementById('scard');
+  box.innerHTML=`<h2>成績</h2>
+    <div class="seg stabs" role="tablist">${[['normal','通常ルール'],['tulip','小牌確変チューリップ']].map(([k,l])=>`<button type="button" role="tab" aria-selected="${k===statTab}" class="segb ${k===statTab?'on':''}" data-st="${k}">${l}</button>`).join('')}</div>
+    ${groups.map(([h,rows])=>`<div class="sgrp"><h3>${h}</h3><table class="ptab stt"><tbody>${rows.map(([l,v])=>`<tr><th>${l}</th><td>${v}</td></tr>`).join('')}</tbody></table></div>`).join('')}
+    <p class="snote">このブラウザで遊んだ記録です（終局まで遊んだ半荘が対局数に入ります）。</p>
+    <div class="actions"><button class="act gold" id="statClose" type="button">閉じる</button><button class="act" id="statReset" type="button">${tl?'チューリップ':'通常ルール'}の記録をリセット</button></div>`;
+  box.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>openStats(b.dataset.st));
+  document.getElementById('statClose').onclick=()=>{document.getElementById('smodal').hidden=true;};
+  document.getElementById('statReset').onclick=()=>{if(confirm(`${tl?'小牌確変チューリップ':'通常ルール'}の成績をすべて消しますか？`)){STATS[statTab]=STAT0(); saveStats(); openStats(statTab);}};
+  document.getElementById('smodal').hidden=false;
+}
 /* ===== settings (kept in this browser) ===== */
-const OPTS={speed:'normal', sound:true, vol:.6, noCall:false, autoWin:false};
+const OPTS={speed:'normal', sound:true, vol:.6, noCall:false, autoWin:false, cpu:'normal'};
 try{Object.assign(OPTS,JSON.parse(localStorage.getItem('sanma-opts')||'{}'));}catch(e){}
 const saveOpts=()=>{try{localStorage.setItem('sanma-opts',JSON.stringify(OPTS));}catch(e){}};
 const speedMul=()=>window.__auto?1:OPTS.speed==='fast'?.45:OPTS.speed==='off'?.2:1;
@@ -1554,19 +1612,46 @@ function settleDraw(){
 
 /* ===== CPU ===== */
 function bestDiscardShanten(c,open,p){let b=9; for(let u=0;u<NT;u++)if(c[u]){c[u]--; b=Math.min(b,shantenX(c,open,p)); c[u]++;} return b;}
+/* how safe tile type t is against player q's riichi (higher = safer) */
+function visibleCount(i,t){let n=H.players[i].hand.filter(x=>ty(x)===t).length;
+  for(const q of H.players){n+=q.river.filter(r=>!r.called&&ty(r.t)===t).length; for(const m of q.melds){if(m.t===t)n+=m.type==='pon'?3:4;}}
+  return n+H.doraInds.filter(x=>ty(x)===t).length;}
+function safety(i,t,q){
+  const rv=H.players[q].river.map(r=>ty(r.t));
+  if(rv.includes(t))return 100;                                   // genbutsu
+  const s=suit(t), n=num(t), v=visibleCount(i,t);
+  if(s===3)return v>=3?92:v===2?72:48;                             // honours: safer the more you can see
+  if(s===0)return v>=3?90:v===2?66:52;                              // 一萬・九萬 can only be a pair or set wait
+  const has=k=>k>=1&&k<=9&&rv.includes(t-n+k);                       // same suit, number k
+  let sc=n===1||n===9?30:n===2||n===8?20:12;
+  if(n<=3&&has(n+3))sc=n===1?66:58; else if(n>=7&&has(n-3))sc=n===9?66:58;
+  else if(n>=4&&n<=6){const a=has(n-3),b=has(n+3); sc=a&&b?60:a||b?32:sc;}
+  return sc+(v>=3?12:0);
+}
+const safetyAll=(i,t,opps)=>Math.min(...opps.map(q=>safety(i,t,q)));
 function cpuChoose(i){
   const p=H.players[i]; const open=p.melds.length; const c=counts(p.hand);
   const opts=[];
-  for(const t of new Set(p.hand.map(ty))){c[t]--; const s=shantenX(c,open,p); opts.push({t,s,uk:s<=(tulip()?2:3)?ukeire(c,open,s,p):0}); c[t]++;}
+  for(const t of new Set(p.hand.filter(x=>!isFlower(x)).map(ty))){c[t]--; const s=shantenX(c,open,p); opts.push({t,s,uk:s<=(tulip()?2:3)?ukeire(c,open,s,p):0}); c[t]++;}
   const yakuhai=t=>t>=24||t===roundWind()||t===NORTH||t===seatWind(i);
   const iso=t=>{ if(suit(t)===3) return (c[t]>=2&&yakuhai(t))?5:(yakuhai(t)?1:0);
     let v=c[t]*2; for(const d of[-2,-1,1,2]){const u=t+d; if(u>=0&&u<NT&&suit(u)===suit(t)&&c[u])v+=Math.abs(d)===1?2:1;} return v+(isYao(t)?0:1);};
   opts.sort((a,b)=>a.s-b.s||b.uk-a.uk||iso(a.t)-iso(b.t));
   let pick=opts[0];
+  const level=OPTS.cpu||'normal';
   const riichiOpp=[0,1,2].filter(q=>q!==i&&H.players[q].riichi);
-  if(riichiOpp.length&&pick.s>=1){
-    const safe=opts.filter(o=>riichiOpp.every(q=>H.players[q].river.some(r=>ty(r.t)===o.t)));
-    if(safe.length&&(pick.s>=2||Math.random()<.5))pick=safe[0];
+  if(level==='easy'){
+    // やさしい: no defence, and now and then a loose discard
+    if(Math.random()<.35){const ok=opts.filter(o=>o.s<=pick.s+1); pick=ok[Math.floor(Math.random()*ok.length)];}
+  } else if(riichiOpp.length&&pick.s>=1){
+    // ふつう: fold when far from tenpai (sometimes when 1-shanten); つよい: always fold from 1-shanten, pick the safest tile
+    const fold=level==='strong'?true:(pick.s>=2||Math.random()<.5);
+    if(fold){const sorted=opts.map(o=>({...o,saf:safetyAll(i,o.t,riichiOpp)})).sort((a,b)=>b.saf-a.saf||a.s-b.s||b.uk-a.uk);
+      if(level==='strong'||sorted[0].saf>=60)pick=sorted[0];}
+  } else if(riichiOpp.length&&pick.s===0&&level==='strong'){
+    // tenpai: keep pushing, but between equally good discards take the safer one
+    const same=opts.filter(o=>o.s===0&&o.uk>=pick.uk*.7).map(o=>({...o,saf:safetyAll(i,o.t,riichiOpp)})).sort((a,b)=>b.saf-a.saf);
+    if(same.length)pick=same[0];
   }
   return {idx:pickIdx(p.hand,pick.t), s:pick.s};
 }
@@ -1587,7 +1672,8 @@ async function cpuTurn(i){
   return {type:'discard',idx:ch.idx,riichi};
 }
 function cpuWantsPon(q,t){
-  const p=H.players[q]; const yakuhai=t>=24||t===roundWind()||t===NORTH||t===seatWind(q);
+  const p=H.players[q];
+  if(OPTS.cpu!=='easy'&&[0,1,2].some(k=>k!==q&&H.players[k].riichi)&&bestDiscardShanten(counts(p.hand),p.melds.length,p)>=1)return false; const yakuhai=t>=24||t===roundWind()||t===NORTH||t===seatWind(q);
   if(p.melds.every(m=>m.type==='ankan'))return yakuhai;
   const c=counts(p.hand); const before=shantenNormal(c,p.melds.length);
   c[t]-=2; let after=9;
@@ -1733,11 +1819,27 @@ function renderMe(){
   const mu=p.melds.reduce((a,m)=>a+(m.type==='pon'?3.4:m.type==='ankan'?4:4.4),0)+p.flowers.length;
   el.style.setProperty('--units',(p.hand.length+(handSlots(p)%3===2?0:1)+.72*mu+(mu?1:0)+.8).toFixed(2));
   el.innerHTML=`<div class="handrow"><div class="hand">${handHTML}</div><div class="melds">${meldsHTML(p,0)}</div></div>
-    <div class="bar"><div class="msg">${msg}</div><div class="actions">${acts}</div></div>`;
+    <div class="bar">${waitsHTML()}<div class="msg">${msg}</div><div class="actions">${acts}</div></div>`;
   if(!myTurn)hoverIdx=null;
   renderSupport();
 }
 
+/* waits while you are tenpai (after your discard, or all the time in riichi) */
+function myWaits(){
+  if(!H||H.dealing)return null; const p=H.players[0];
+  if(p.hand.some(isFlower))return null;
+  let hand=p.hand; const sl=handSlots(p)%3;
+  if(sl===2){ if(!p.riichi)return null; hand=hand.slice(0,-1); } else if(sl!==1)return null;
+  const w=waitsX(hand,p.melds.length,p); if(!w.length)return null;
+  const un=unseenCounts(); const list=w.map(t=>({t,n:un[t]}));
+  const fur=p.furitenTemp||p.river.some(r=>w.includes(ty(r.t)));
+  return {list,total:list.reduce((a,x)=>a+x.n,0),fur};
+}
+function waitsHTML(){
+  const wt=myWaits(); if(!wt)return '';
+  const shown=wt.list.slice(0,9), more=wt.list.length-shown.length;
+  return `<div class="waits ${wt.fur?'fur':''}"><span class="wl">待ち</span>${shown.map(x=>`<span class="wt1 ${x.n?'':'zero'}">${tileHTML(x.t,'nd')}<em>${x.n}</em></span>`).join('')}${more>0?`<span class="wmore">他${more}種</span>`:''}<span class="wsum">残り<b>${wt.total}</b>枚</span>${wt.fur?'<span class="wfur">フリテン</span>':''}</div>`;
+}
 /* ===== support panel ===== */
 let hoverIdx=null, touchMode=false;
 function unseenCounts(){   // 4 minus every copy you can see: your hand, all rivers, all calls, dora indicators
@@ -1852,6 +1954,7 @@ function showResult(r){
       <div class="deltas">${[0,1,2].map(q=>`<span>${HON[seatWind(q)-20]}</span><span>${NAMES[q]}</span><span>${r.ten[q]?'聴牌':'ノーテン'}</span>`).join('')}</div>
       <div class="deltas">${deltaRows(r.delta,r.chips)}</div>`;
   }
+  statHand(r);
   if(r.dealerKeep||r.kind==='draw')G.honba++; else G.honba=0;
   if(!r.dealerKeep){G.dealer=(G.dealer+1)%3; G.rot++;}
   // オーラス: the last dealer keeps the deal while in first place -> the game ends there (アガりやめ・テンパイやめ)
@@ -1882,7 +1985,7 @@ const sgn=(v,d=0)=>(v>0?'+':v<0?'−':'±')+Math.abs(v).toLocaleString(undefined
 function showFinal(){
   const res=settleGame();
   for(const r of res)SESSION.total[r.q]+=r.total; SESSION.games++;
-  clearSave(); SFX.play('final');
+  clearSave(); SFX.play('final'); statGame(res);
   const row=r=>`<div class="pay ${r.q===0?'me':''}">
       <div class="pay-head"><span class="pay-rank">${r.rank+1}位</span><span class="pay-name">${NAMES[r.q]}</span><span class="pay-score">${r.score.toLocaleString()}点</span>
         <span class="pay-total ${r.total>=0?'plus':'minus'}">${sgn(r.total)}p</span></div>
@@ -1892,7 +1995,8 @@ function showFinal(){
     <div class="paylist">${res.map(row).join('')}</div>
     <div class="rules">1,000点＝100p・返し40,000（オカ+15）・ウマ +40／−10／−30・箱下あり・チップ1枚＝${chipRate()}p</div>
     ${SESSION.games>1?`<div class="session"><h3>通算（${SESSION.games}半荘）</h3>${[0,1,2].map(q=>`<span>${NAMES[q]}</span><span class="${SESSION.total[q]>=0?'plus':'minus'}">${sgn(SESSION.total[q])}p</span>`).join('')}</div>`:''}
-    <div class="actions"><button class="act gold" id="againBtn" type="button">もう一度遊ぶ</button><button class="act" id="toMenuBtn" type="button">メニューへ</button></div>`);
+    <div class="actions"><button class="act gold" id="againBtn" type="button">もう一度遊ぶ</button><button class="act" id="toMenuBtn" type="button">メニューへ</button><button class="act" id="statBtn2" type="button">成績を見る</button></div>`);
+  document.getElementById('statBtn2').onclick=()=>openStats();
   document.getElementById('againBtn').onclick=()=>{closeModal(); newGame();};
   document.getElementById('toMenuBtn').onclick=showMenu;
 }
@@ -2028,6 +2132,7 @@ function openSettings(){
       <p class="snote">チューリップは画面の「スキップ」でも飛ばせます。</p></div>
     <div class="sgrp"><h3>効果音</h3>${sw('sound','効果音','打牌・鳴き・和了・チューリップの音')}
       <div class="srow vol"><span class="stxt"><b>音量</b></span><input type="range" min="0" max="1" step="0.05" value="${OPTS.vol}" id="volIn" aria-label="音量"></div></div>
+    <div class="sgrp"><h3>CPU</h3><div class="srow"><span class="stxt"><b>CPUの強さ</b><small>やさしい：守らず、ときどき甘い打牌／ふつう：手が遠いときはオリる／つよい：リーチには安全な牌で受ける</small></span></div>${seg('cpu',[['easy','やさしい'],['normal','ふつう'],['strong','つよい']])}</div>
     <div class="sgrp"><h3>操作</h3>${sw('noCall','鳴きなし','ポン・カンの確認を出さずに自動でスキップ')}${sw('autoWin','自動和了','ロン・ツモできるときは確認せずに和了')}</div>
     <div class="actions"><button class="act gold" id="setClose" type="button">閉じる</button></div>`;
   box.querySelectorAll('.segb').forEach(b=>b.onclick=()=>{OPTS[b.dataset.k]=b.dataset.v; saveOpts(); SFX.play('tap'); openSettings();});
@@ -2052,6 +2157,7 @@ document.getElementById('tgNoCall').onclick=()=>setQuick('noCall',!OPTS.noCall);
 document.getElementById('tgAuto').onclick=()=>setQuick('autoWin',!OPTS.autoWin);
 syncToggles();
 document.getElementById('menuSetBtn').onclick=openSettings;
+document.getElementById('menuStatBtn').onclick=()=>openStats(document.querySelector('.mode[aria-checked="true"]')?.dataset.mode==='tulip'?'tulip':'normal');
 document.getElementById('smodal').addEventListener('click',e=>{if(e.target.id==='smodal')e.currentTarget.hidden=true;});
 document.getElementById('restartBtn').onclick=showMenu;
 let ruleMode='normal';
