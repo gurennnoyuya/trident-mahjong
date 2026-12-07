@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>トライデント麻雀アプリ</title>
 <meta name="description" content="ブラウザですぐ遊べる三人麻雀。華牌・赤／金牌・白ポッチ・チップあり、心の牌で遊ぶ「小牌確変チューリップ」ルールも。">
 <meta name="theme-color" content="#e03a18">
@@ -41,6 +41,8 @@
   color-scheme:dark;
 }
 html,body{background:var(--felt-deep); margin:0}
+*{touch-action:manipulation; -webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%; text-size-adjust:100%}
 [hidden]{display:none!important}
 body{color:var(--ink); font-family:var(--f-ui); font-weight:500; font-size:14px; min-height:100%;
   background:radial-gradient(ellipse at 50% 40%, var(--felt) 0%, var(--felt-deep) 85%) fixed, var(--felt-deep)}
