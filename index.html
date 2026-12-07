@@ -1109,13 +1109,14 @@ async function playHand(my){
   for(let k=0;k<7&&!quiet();k++){H.dice=[1+Math.floor(Math.random()*6),1+Math.floor(Math.random()*6)]; render(); await sleep(85); if(my!==token)return null;}
   H.dice=dice; H.rolling=false; H.doraInds=[dora1]; render(); await sleep(350); if(my!==token)return null;
   // deal from the wall: three rounds of four, then one each
+  H.dealing=true;   // the support panel stays quiet until the deal is complete
   for(const n of(tulip()?[4,4,4]:[4,4,4,1])){
     for(let i=0;i<3;i++){const p=H.players[(G.dealer+i)%3]; for(let k=0;k<n;k++)p.hand.push(takeLive()); p.hand.sort(byTile); if(!quiet())SFX.play('deal');
       render(); await sleep(quiet()?0:110); if(my!==token)return null;}
   }
   for(let i=0;i<3;i++){const q=(G.dealer+i)%3, p=H.players[q]; if(q===0)continue;   // CPU flowers in the deal are set aside and replaced (you take yours out by hand)
     while(p.hand.some(isFlower)){p.flowers.push(p.hand.splice(p.hand.findIndex(isFlower),1)[0]); p.hand.push(takeRinshan());}}
-  H.players.forEach(p=>p.hand.sort(byTile));
+  H.players.forEach(p=>p.hand.sort(byTile)); H.dealing=false;
   let cur=G.dealer, mode='draw';
   render(); await sleep(250);
   while(true){
@@ -1783,7 +1784,8 @@ function renderSupport(){
   const el=document.getElementById('support'); if(!H){el.innerHTML='';return;}
   const p=H.players[0], open=p.melds.length, myTurn=UI&&UI.mode==='turn';
   let html='<div class="sp-head"><b>サポート</b>';
-  if(myTurn&&handSlots(p)%3===2){
+  if(H.dealing) html+='<span>配牌中…</span></div>';
+  else if(myTurn&&handSlots(p)%3===2){
     const idx=hoverIdx!=null?hoverIdx:UI.sel;
     if(idx!=null&&p.hand[idx]!=null){
       const rest=p.hand.filter((_,k)=>k!==idx);
