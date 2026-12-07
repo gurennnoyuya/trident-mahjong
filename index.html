@@ -559,6 +559,26 @@ h1 small{font-family:var(--f-ui); font-weight:500; font-size:12px; color:var(--m
   .support{grid-column:2; grid-row:2 / span 3; position:sticky; top:12px; max-width:none}
   .wrap.nosupport{grid-template-columns:minmax(0,1fr)}
 }
+/* PC: the table fills the screen as a wide board (like phones held sideways); scores and support sit in the right column */
+@media (min-width:1180px) and (min-height:561px){
+  .wrap{max-width:1680px; box-sizing:border-box; height:100dvh; overflow:hidden; padding-block:10px 8px;
+    grid-template-columns:minmax(0,1fr) 300px; grid-template-rows:auto auto minmax(0,1fr) auto; row-gap:8px; align-items:stretch}
+  .wrap.nosupport{grid-template-columns:minmax(0,1fr) 300px}
+  .wrap > header{grid-column:1 / -1; grid-row:1}
+  .table{grid-column:1; grid-row:2 / span 2; width:auto; height:100%; min-height:0; margin:0}
+  .board{aspect-ratio:auto; height:100%}
+  .board, #fx{--u:1.2cqmin}
+  #fx{aspect-ratio:auto; height:100%}
+  .layer[data-i="0"] .wall{bottom:calc(2*var(--u))}
+  .layer.lside{height:min(100cqw, calc(96*var(--u)))}
+  .me{grid-column:1; grid-row:4; max-width:none; margin:0; gap:2px}
+  .hand{--tw:min(58px, calc((100cqw - 40px) / 15.5)); padding-top:8px}
+  .bar{min-height:40px}
+  .scorebar{grid-column:2; grid-row:2; width:100%; margin:0; flex-direction:column; flex-wrap:nowrap; gap:6px; align-self:start}
+  .sc{flex:none}
+  .sc-dora{flex-basis:auto}
+  .support{grid-column:2; grid-row:3 / span 2; position:static; align-self:stretch; min-height:0; overflow:auto}
+}
 </style>
 
 <div class="wrap">
@@ -850,7 +870,7 @@ async function payShow(res,my){
   const fx=document.getElementById('fx'), d=res.delta;
   H.dispScores=G.scores.map((v,q)=>v-d[q]); H.shout=null; render(); H.payActive=true;
   const r=fx.getBoundingClientRect(), W=r.width, Hh=r.height;
-  const u=Math.min(W,Hh)/100*(matchMedia('(orientation:landscape) and (max-height:560px)').matches?1.22:1);
+  const u=Math.min(W,Hh)/100*(matchMedia('(orientation:landscape) and (max-height:560px)').matches?1.22:matchMedia('(min-width:1180px) and (min-height:561px)').matches?1.2:1);
   const cx=W/2, cy=Hh/2, pos=[[cx,cy+36*u],[cx+36*u,cy],[cx-36*u,cy]];
   // anchor each badge on that player's wall, nudged toward the centre
   [0,1,2].forEach(q=>{const w=document.querySelector(`#board .layer[data-i="${q}"] .wall`); if(!w)return; const b=w.getBoundingClientRect(); if(!b.width)return;
